@@ -37,24 +37,25 @@
       <div class="card-header bg-danger text-white fw-600"><i class="bi bi-exclamation-octagon-fill"></i> Overdue Maintenance</div>
       <div class="table-responsive">
         <table class="table table-hover mb-0">
-          <thead><tr><th>Machine Serial</th><th>Customer</th><th>Next Service</th><th>Days Overdue</th><th>Action</th></tr></thead>
+          <thead><tr><th>Machine Serial</th><th>Customer</th><th>Area</th><th>Next Service</th><th>Days Overdue</th><th>Action</th></tr></thead>
           <tbody>
             {% for m in overdue %}
+            {% set cust = m.customers[0] if m.customers else none %}
             <tr>
               <td><a href="{{ url_for('machines.view', machine_id=m.machine_id) }}" class="fw-600">{{ m.machine_serial_no }}</a></td>
               <td>
                 {% if m.assigned_customer_id %}
-                  {% set cust = m.customers[0] if m.customers else none %}
                   <a href="{{ url_for('customers.view', cust_id=m.assigned_customer_id) }}">{{ cust.cust_name if cust else 'Customer' }}</a>
                   <br><small><a href="tel:{{ cust.contact_number if cust else '' }}">{{ cust.contact_number if cust else '' }}</a></small>
                 {% else %}<span class="text-muted">—</span>{% endif %}
               </td>
+              <td>{{ cust.area if cust and cust.area else '-' }}</td>
               <td class="text-danger fw-600">{{ m.next_service_date.strftime('%d %b %Y') }}</td>
               <td><span class="status-badge status-overdue">{{ (today - m.next_service_date).days }}d</span></td>
               <td><a href="{{ url_for('maintenance.add') }}?machine_id={{ m.machine_id }}" class="btn btn-sm btn-primary">Log Service</a></td>
             </tr>
             {% else %}
-            <tr><td colspan="5" class="text-center py-4 text-muted">No overdue maintenance!</td></tr>
+            <tr><td colspan="6" class="text-center py-4 text-muted">No overdue maintenance!</td></tr>
             {% endfor %}
           </tbody>
         </table>
@@ -68,23 +69,24 @@
       <div class="card-header bg-warning text-dark fw-600"><i class="bi bi-clock-history"></i> Due within 7 Days</div>
       <div class="table-responsive">
         <table class="table table-hover mb-0">
-          <thead><tr><th>Machine Serial</th><th>Customer</th><th>Next Service</th><th>Action</th></tr></thead>
+          <thead><tr><th>Machine Serial</th><th>Customer</th><th>Area</th><th>Next Service</th><th>Action</th></tr></thead>
           <tbody>
             {% for m in due_7 %}
+            {% set cust = m.customers[0] if m.customers else none %}
             <tr>
               <td><a href="{{ url_for('machines.view', machine_id=m.machine_id) }}" class="fw-600">{{ m.machine_serial_no }}</a></td>
               <td>
                 {% if m.assigned_customer_id %}
-                  {% set cust = m.customers[0] if m.customers else none %}
                   <a href="{{ url_for('customers.view', cust_id=m.assigned_customer_id) }}">{{ cust.cust_name if cust else 'Customer' }}</a>
                   <br><small><a href="tel:{{ cust.contact_number if cust else '' }}">{{ cust.contact_number if cust else '' }}</a></small>
                 {% else %}<span class="text-muted">—</span>{% endif %}
               </td>
+              <td>{{ cust.area if cust and cust.area else '-' }}</td>
               <td class="text-warning fw-600">{{ m.next_service_date.strftime('%d %b %Y') }}</td>
               <td><a href="{{ url_for('maintenance.add') }}?machine_id={{ m.machine_id }}" class="btn btn-sm btn-primary">Log Service</a></td>
             </tr>
             {% else %}
-            <tr><td colspan="4" class="text-center py-4 text-muted">No maintenance due in next 7 days.</td></tr>
+            <tr><td colspan="5" class="text-center py-4 text-muted">No maintenance due in next 7 days.</td></tr>
             {% endfor %}
           </tbody>
         </table>
@@ -98,21 +100,22 @@
       <div class="card-header fw-600"><i class="bi bi-calendar3"></i> Due in 8-15 Days</div>
       <div class="table-responsive">
         <table class="table table-hover mb-0">
-          <thead><tr><th>Machine Serial</th><th>Customer</th><th>Next Service</th></tr></thead>
+          <thead><tr><th>Machine Serial</th><th>Customer</th><th>Area</th><th>Next Service</th></tr></thead>
           <tbody>
             {% for m in due_15 %}
+            {% set cust = m.customers[0] if m.customers else none %}
             <tr>
               <td><a href="{{ url_for('machines.view', machine_id=m.machine_id) }}" class="fw-600">{{ m.machine_serial_no }}</a></td>
               <td>
                 {% if m.assigned_customer_id %}
-                  {% set cust = m.customers[0] if m.customers else none %}
                   <a href="{{ url_for('customers.view', cust_id=m.assigned_customer_id) }}">{{ cust.cust_name if cust else 'Customer' }}</a>
                 {% else %}<span class="text-muted">—</span>{% endif %}
               </td>
+              <td>{{ cust.area if cust and cust.area else '-' }}</td>
               <td>{{ m.next_service_date.strftime('%d %b %Y') }}</td>
             </tr>
             {% else %}
-            <tr><td colspan="3" class="text-center py-4 text-muted">No maintenance due in 8-15 days.</td></tr>
+            <tr><td colspan="4" class="text-center py-4 text-muted">No maintenance due in 8-15 days.</td></tr>
             {% endfor %}
           </tbody>
         </table>
