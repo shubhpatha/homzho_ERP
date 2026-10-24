@@ -135,6 +135,16 @@
     </li>
 
     <li class="nav-item">
+      {% if current_user.has_permission('accounting') %}
+      <a href="{{ url_for('reconciliation.index') }}"
+         class="nav-link {% if active_page == 'reconciliation' %}active{% endif %}">
+        <i class="bi bi-arrow-left-right"></i>
+        <span>Reconciliation</span>
+      </a>
+      {% endif %}
+    </li>
+
+    <li class="nav-item">
       {% if current_user.has_permission('inventory') %}
       <a href="{{ url_for('inventory.index') }}"
          class="nav-link {% if active_page == 'inventory' %}active{% endif %}">

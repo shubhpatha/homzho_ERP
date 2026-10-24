@@ -66,6 +66,7 @@ def create_app(config_name: str = None) -> Flask:
     from routes.maintenance_routes import maintenance_bp
     from routes.expense_routes import expense_bp
     from routes.accounting_routes import accounting_bp
+    from routes.reconciliation_routes import reconciliation_bp
     from routes.inventory_routes import inventory_bp
     from routes.upload_routes import upload_bp
     from routes.reminder_routes import reminder_bp
@@ -82,6 +83,7 @@ def create_app(config_name: str = None) -> Flask:
     app.register_blueprint(maintenance_bp)
     app.register_blueprint(expense_bp)
     app.register_blueprint(accounting_bp)
+    app.register_blueprint(reconciliation_bp)
     app.register_blueprint(inventory_bp)
     app.register_blueprint(upload_bp)
     app.register_blueprint(reminder_bp)

@@ -1,0 +1,257 @@
+{% extends "base.html" %}
+{% block title %}Revenue Reconciliation - Homzho ERP{% endblock %}
+
+{% block content %}
+<div class="page-header">
+  <div>
+    <h1 class="page-title">Revenue Reconciliation</h1>
+    <p class="page-subtitle">Plan billing outlook, earned plan value, recorded collections, and unpaid invoices.</p>
+  </div>
+  <div class="page-actions">
+    <a href="{{ url_for('reconciliation.export_csv', month=month_filter) }}" class="btn btn-outline-success btn-sm">
+      <i class="bi bi-download"></i> Export CSV
+    </a>
+  </div>
+</div>
+
+<form method="GET" class="filter-bar mb-4">
+  <label for="month" class="form-label mb-0">Forecast starts</label>
+  <input type="month" id="month" name="month" class="form-control" value="{{ month_filter }}">
+  <button type="submit" class="btn btn-primary"><i class="bi bi-calendar-range"></i> Update forecast</button>
+  <a href="{{ url_for('reconciliation.index') }}" class="btn btn-outline-secondary">Current month</a>
+</form>
+
+<div class="row g-3 mb-4">
+  <div class="col-12 col-md-6 col-xl-3">
+    <div class="stat-card h-100">
+      <div class="stat-icon blue"><i class="bi bi-calendar2-check"></i></div>
+      <div><div class="stat-value">&#8377;{{ '{:,.2f}'.format(forecast_billing_total) }}</div><div class="stat-label">Expected billings · 12 months</div></div>
+    </div>
+  </div>
+  <div class="col-12 col-md-6 col-xl-3">
+    <div class="stat-card h-100">
+      <div class="stat-icon teal"><i class="bi bi-graph-up-arrow"></i></div>
+      <div><div class="stat-value">&#8377;{{ '{:,.2f}'.format(forecast_earned_total) }}</div><div class="stat-label">Earned plan value · 12 months</div></div>
+    </div>
+  </div>
+  <div class="col-12 col-md-6 col-xl-3">
+    <div class="stat-card h-100">
+      <div class="stat-icon red"><i class="bi bi-exclamation-circle"></i></div>
+      <div><div class="stat-value">&#8377;{{ '{:,.2f}'.format(open_invoice_balance) }}</div><div class="stat-label">Unpaid invoice balance</div></div>
+    </div>
+  </div>
+  <div class="col-12 col-md-6 col-xl-3">
+    <div class="stat-card h-100">
+      <div class="stat-icon orange"><i class="bi bi-bell"></i></div>
+      <div><div class="stat-value">&#8377;{{ '{:,.2f}'.format(overdue_amount) }}</div><div class="stat-label">Current overdue plan charges · {{ overdue_count }} customers</div></div>
+    </div>
+  </div>
+</div>
+
+<div class="alert alert-info d-flex gap-2 align-items-start mb-4" role="note">
+  <i class="bi bi-info-circle-fill mt-1"></i>
+  <div class="small">
+    <strong>How to read this:</strong> Expected billings place each full plan price on its renewal date and repeat it by the plan cycle. Earned plan value spreads that price over the plan duration; both forecasts assume active customers continue or renew through the 12-month period. Plan prices use the stored plan totals, including GST where it is included in the plan price. Collections use recorded payment dates and include the full recorded amount, which can include deposits or other invoice items. Deposit amounts are shown separately; partial payments are not allocated to deposit versus plan charges in the current records. Overdue plan charges reflect each customer's currently stored next billing date. Invoice balances are listed separately because an invoice is not linked to a billing cycle; review both sections before treating their totals as additive.
+  </div>
+</div>
+
+<div class="table-card mb-4">
+  <div class="table-toolbar">
+    <div>
+      <h2 class="h6 mb-1 fw-bold">12-month outlook</h2>
+      <small class="text-muted">{{ first_month.strftime('%b %Y') }} – {{ month_end.strftime('%b %Y') }}</small>
+    </div>
+    <span class="badge bg-light text-dark border">{{ customers|length }} active customers</span>
+  </div>
+  <div class="table-responsive">
+    <table class="table table-hover mb-0 align-middle">
+      <thead>
+        <tr>
+          <th>Month</th>
+          <th class="text-end">Expected plan billings</th>
+          <th class="text-end">Earned plan value</th>
+          <th class="text-end">Collections received</th>
+          <th class="text-end">Deposits billed</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for row in forecast %}
+        <tr>
+          <td class="fw-600">{{ row.month.strftime('%B %Y') }}</td>
+          <td class="text-end">&#8377;{{ '{:,.2f}'.format(row.billing) }}</td>
+          <td class="text-end">&#8377;{{ '{:,.2f}'.format(row.earned) }}</td>
+          <td class="text-end text-success fw-600">&#8377;{{ '{:,.2f}'.format(row.received) }}</td>
+          <td class="text-end text-muted">&#8377;{{ '{:,.2f}'.format(row.deposits_billed) }}</td>
+        </tr>
+        {% else %}
+        <tr><td colspan="5" class="text-center text-muted py-4">No forecast months are available.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<div class="table-card mb-4">
+  <div class="table-toolbar">
+    <div>
+      <h2 class="h6 mb-1 fw-bold">Customers with next billing date in {{ first_month.strftime('%B %Y') }}</h2>
+      <small class="text-muted">{{ selected_month_schedule|length }} active customers have a billing date in this month.</small>
+    </div>
+  </div>
+  <div class="table-responsive">
+    <table class="table table-hover mb-0 align-middle">
+      <thead>
+        <tr>
+          <th>Customer</th>
+          <th>Plan</th>
+          <th>Cycle</th>
+          <th class="text-end">Plan price</th>
+          <th class="text-end">Earned / month</th>
+          <th class="text-end">Received in window</th>
+          <th class="text-end">Deposits billed</th>
+          <th class="text-end">Open invoice balance</th>
+          <th>Next billing date</th>
+          <th>Last payment</th>
+          <th>Status</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for row in selected_month_schedule %}
+        {% set customer = row.customer %}
+        {% set last_payment = last_payment_by_customer.get(customer.cust_id) %}
+        <tr>
+          <td><a href="{{ url_for('customers.view', cust_id=customer.cust_id) }}" class="fw-600">{{ customer.cust_name }}</a></td>
+          <td>{{ customer.plan_name }}</td>
+          <td><small class="text-muted">{{ customer.payment_freq or '—' }}</small></td>
+          <td class="text-end">&#8377;{{ '{:,.2f}'.format(row.plan_price) }}</td>
+          <td class="text-end">&#8377;{{ '{:,.2f}'.format(row.monthly_earned) }}</td>
+          <td class="text-end text-success">&#8377;{{ '{:,.2f}'.format(customer_receipts.get(customer.cust_id, 0)) }}</td>
+          <td class="text-end text-muted">&#8377;{{ '{:,.2f}'.format(customer_deposits_billed.get(customer.cust_id, 0)) }}</td>
+          <td class="text-end {% if customer_open_balances.get(customer.cust_id, 0) %}text-danger fw-600{% endif %}">&#8377;{{ '{:,.2f}'.format(customer_open_balances.get(customer.cust_id, 0)) }}</td>
+          <td>{{ row.due_date.strftime('%d %b %Y') if row.due_date else '—' }}</td>
+          <td>{{ last_payment.strftime('%d %b %Y') if last_payment else '—' }}</td>
+          <td>
+            {% if row.status == 'Overdue' %}<span class="badge bg-danger">Overdue</span>
+            {% elif row.status == 'Due soon' %}<span class="badge bg-warning text-dark">Due soon</span>
+            {% elif row.status == 'Upcoming' %}<span class="badge bg-light text-dark border">Upcoming</span>
+            {% else %}<span class="badge bg-secondary">No billing date</span>{% endif %}
+          </td>
+        </tr>
+        {% else %}
+        <tr><td colspan="11" class="text-center text-muted py-5">No active customers have a billing date in {{ first_month.strftime('%B %Y') }}.</td></tr>
+        {% endfor %}
+      </tbody>
+      {% if selected_month_schedule %}
+      <tfoot>
+        <tr class="fw-bold border-top">
+          <td colspan="3">Selected month totals</td>
+          <td class="text-end">&#8377;{{ '{:,.2f}'.format(selected_month_totals.plan_price) }}</td>
+          <td class="text-end">&#8377;{{ '{:,.2f}'.format(selected_month_totals.monthly_earned) }}</td>
+          <td class="text-end text-success">&#8377;{{ '{:,.2f}'.format(selected_month_totals.receipts) }}</td>
+          <td class="text-end text-muted">&#8377;{{ '{:,.2f}'.format(selected_month_totals.deposits_billed) }}</td>
+          <td class="text-end text-danger">&#8377;{{ '{:,.2f}'.format(selected_month_totals.open_balance) }}</td>
+          <td colspan="3"></td>
+        </tr>
+      </tfoot>
+      {% endif %}
+    </table>
+  </div>
+</div>
+
+<div class="table-card mb-4">
+  <div class="table-toolbar">
+    <div>
+      <h2 class="h6 mb-1 fw-bold">Customers whose plan started in {{ first_month.strftime('%B %Y') }}</h2>
+      <small class="text-muted">{{ start_month_schedule|length }} customers started a plan in this month.</small>
+    </div>
+  </div>
+  <div class="table-responsive">
+    <table class="table table-hover mb-0 align-middle">
+      <thead>
+        <tr>
+          <th>Customer</th>
+          <th>Plan</th>
+          <th>Plan start date</th>
+          <th class="text-end">Plan price</th>
+          <th class="text-end">Earned / month</th>
+          <th class="text-end">Received in window</th>
+          <th class="text-end">Deposits billed</th>
+          <th class="text-end">Open invoice balance</th>
+          <th>Status</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for row in start_month_schedule %}
+        {% set customer = row.customer %}
+        <tr>
+          <td><a href="{{ url_for('customers.view', cust_id=customer.cust_id) }}" class="fw-600">{{ customer.cust_name }}</a></td>
+          <td>{{ customer.plan_name }}</td>
+          <td>{{ customer.plan_start_date.strftime('%d %b %Y') }}</td>
+          <td class="text-end">&#8377;{{ '{:,.2f}'.format(row.plan_price) }}</td>
+          <td class="text-end">&#8377;{{ '{:,.2f}'.format(row.monthly_earned) }}</td>
+          <td class="text-end text-success">&#8377;{{ '{:,.2f}'.format(customer_receipts.get(customer.cust_id, 0)) }}</td>
+          <td class="text-end text-muted">&#8377;{{ '{:,.2f}'.format(customer_deposits_billed.get(customer.cust_id, 0)) }}</td>
+          <td class="text-end {% if customer_open_balances.get(customer.cust_id, 0) %}text-danger fw-600{% endif %}">&#8377;{{ '{:,.2f}'.format(customer_open_balances.get(customer.cust_id, 0)) }}</td>
+          <td><span class="badge bg-light text-dark border">{{ customer.customer_status }}</span></td>
+        </tr>
+        {% else %}
+        <tr><td colspan="9" class="text-center text-muted py-5">No customers started a plan in {{ first_month.strftime('%B %Y') }}.</td></tr>
+        {% endfor %}
+      </tbody>
+      {% if start_month_schedule %}
+      <tfoot>
+        <tr class="fw-bold border-top">
+          <td colspan="3">Selected month totals</td>
+          <td class="text-end">&#8377;{{ '{:,.2f}'.format(start_month_totals.plan_price) }}</td>
+          <td class="text-end">&#8377;{{ '{:,.2f}'.format(start_month_totals.monthly_earned) }}</td>
+          <td class="text-end text-success">&#8377;{{ '{:,.2f}'.format(start_month_totals.receipts) }}</td>
+          <td class="text-end text-muted">&#8377;{{ '{:,.2f}'.format(start_month_totals.deposits_billed) }}</td>
+          <td class="text-end text-danger">&#8377;{{ '{:,.2f}'.format(start_month_totals.open_balance) }}</td>
+          <td></td>
+        </tr>
+      </tfoot>
+      {% endif %}
+    </table>
+  </div>
+</div>
+
+<div class="table-card">
+  <div class="table-toolbar">
+    <div>
+      <h2 class="h6 mb-1 fw-bold">Open invoices</h2>
+      <small class="text-muted">Balances are invoice amount due less amount received.</small>
+    </div>
+    <a href="{{ url_for('payments.index', status='Partial') }}" class="btn btn-outline-primary btn-sm">View payments</a>
+  </div>
+  <div class="table-responsive">
+    <table class="table table-hover mb-0 align-middle">
+      <thead>
+        <tr>
+          <th>Invoice</th>
+          <th>Customer</th>
+          <th>Invoice date</th>
+          <th class="text-end">Amount due</th>
+          <th class="text-end">Received</th>
+          <th class="text-end">Deposit billed</th>
+          <th class="text-end">Balance</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for invoice in open_invoices %}
+        <tr>
+          <td><a href="{{ url_for('payments.view', payment_id=invoice.payment_id) }}" class="fw-600">{{ invoice.invoice_no }}</a></td>
+          <td>{{ invoice.customer.cust_name if invoice.customer else '—' }}</td>
+          <td>{{ invoice.payment_date.strftime('%d %b %Y') }}</td>
+          <td class="text-end">&#8377;{{ '{:,.2f}'.format(invoice.amount_due) }}</td>
+          <td class="text-end text-success">&#8377;{{ '{:,.2f}'.format(invoice.amount_paid) }}</td>
+          <td class="text-end text-muted">&#8377;{{ '{:,.2f}'.format(invoice.deposit_amount or 0) }}</td>
+          <td class="text-end text-danger fw-600">&#8377;{{ '{:,.2f}'.format(invoice.reconciliation_balance) }}</td>
+        </tr>
+        {% else %}
+        <tr><td colspan="7" class="text-center text-muted py-5">No unpaid invoice balances.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}
