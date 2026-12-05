@@ -228,6 +228,12 @@
             <span>Status</span>
             <strong>{{ payment.payment_status }}</strong>
           </div>
+          {% if payment.customer and payment.customer.plan_start_date %}
+          <div class="invoice-detail-row">
+            <span>Plan Start Date</span>
+            <strong>{{ payment.customer.plan_start_date.strftime('%d %b %Y') }}</strong>
+          </div>
+          {% endif %}
           {% if payment.next_due_date %}
           <div class="invoice-detail-row">
             <span>Next Due Date</span>
