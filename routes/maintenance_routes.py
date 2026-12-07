@@ -152,9 +152,17 @@ def add():
                 return redirect(url_for('maintenance.add'))
 
             service_date = date.fromisoformat(request.form['service_date'])
-            # Read interval chosen by the technician (default 3 months)
-            next_svc_months = int(request.form.get('next_service_months') or 3)
-            next_service = service_date + relativedelta(months=next_svc_months)
+            service_type = request.form['service_type'].strip()
+            is_emergency = service_type.lower() == 'emergency'
+
+            if is_emergency:
+                # Emergency visits must not alter the machine's routine service schedule.
+                next_svc_months = 0
+                next_service = machine.next_service_date
+            else:
+                # Read interval chosen by the technician (default 3 months)
+                next_svc_months = int(request.form.get('next_service_months') or 3)
+                next_service = service_date + relativedelta(months=next_svc_months)
 
             # Resolve customer_id: prefer form value, fall back to the machine's
             # currently assigned customer so records always link to a customer.
@@ -170,7 +178,7 @@ def add():
                 service_date=service_date,
                 next_service_date=next_service,
                 next_service_months=next_svc_months,
-                service_type=request.form['service_type'],
+                service_type=service_type,
                 parts_replaced=request.form.get('parts_replaced', '').strip(),
                 filter_changed=bool(request.form.get('filter_changed')),
                 technician_name=request.form.get('technician_name', '').strip(),
@@ -203,7 +211,8 @@ def add():
             # Update machine service dates
             if machine:
                 machine.last_service_date = service_date
-                machine.next_service_date = next_service
+                if not is_emergency:
+                    machine.next_service_date = next_service
 
             db.session.flush()  # assigns record.service_id before ledger + inventory
             sync_maintenance_to_ledger(record, current_user.username)

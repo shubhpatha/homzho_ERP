@@ -23,10 +23,20 @@
           <div class="row g-3">
             <div class="col-12">
               <label class="form-label">Machine <span class="text-danger">*</span></label>
-              <select name="machine_id" class="form-select" required>
+              <select name="machine_id" id="machineSelectMaint" class="form-select" required>
                 <option value="">— Select Machine —</option>
                 {% for m in machines %}
-                <option value="{{ m.machine_id }}" {% if prefill_machine_id == m.machine_id %}selected{% endif %}>{{ m.machine_serial_no }} ({{ m.machine_status }})</option>
+                <option value="{{ m.machine_id }}"
+                        data-next-service="{{ m.next_service_date.strftime('%d %b %Y') if m.next_service_date else '' }}"
+                        {% if prefill_machine_id == m.machine_id %}selected{% endif %}>{{ m.machine_serial_no }} ({{ m.machine_status }})</option>
+                {% endfor %}
+              </select>
+            </div>
+            <div class="col-md-6">
+              <label class="form-label">Service Type <span class="text-danger">*</span></label>
+              <select name="service_type" id="serviceTypeMaint" class="form-select" required>
+                {% for t in service_types %}
+                <option value="{{ t }}">{{ t }}</option>
                 {% endfor %}
               </select>
             </div>
@@ -35,7 +45,7 @@
               <input type="date" name="service_date" id="serviceDateMaint" class="form-control" value="{{ service_date_default }}" required />
             </div>
             <div class="col-md-4">
-              <label class="form-label">Next Service Due After <span class="text-danger">*</span></label>
+              <label class="form-label">Next Service Due After <span class="text-danger" id="nextSvcRequiredStar">*</span></label>
               <select name="next_service_months" id="nextSvcMonthsMaint" class="form-select">
                 <option value="1">1 Month</option>
                 <option value="2">2 Months</option>
@@ -44,20 +54,15 @@
                 <option value="6">6 Months</option>
                 <option value="12">12 Months</option>
               </select>
+              <div class="form-text text-info" id="emergencyNextSvcHint" style="display:none;">
+                <i class="bi bi-lock-fill me-1"></i>Emergency service: existing routine next service date will stay unchanged.
+              </div>
             </div>
             <div class="col-md-2 d-flex align-items-end pb-1">
               <div class="text-muted small">
                 <i class="bi bi-calendar-check text-info me-1"></i>
                 <strong id="nextSvcPreviewMaint">—</strong>
               </div>
-            </div>
-            <div class="col-md-6">
-              <label class="form-label">Service Type <span class="text-danger">*</span></label>
-              <select name="service_type" class="form-select" required>
-                {% for t in service_types %}
-                <option value="{{ t }}">{{ t }}</option>
-                {% endfor %}
-              </select>
             </div>
             <div class="col-md-6">
               <label class="form-label">Technician <span class="text-danger">*</span></label>
@@ -364,19 +369,47 @@
 
 })();
 
-// Next service date live preview
-function updateNextSvcPreviewMaint() {
+// Next service date live preview & Emergency freeze handling
+function updateNextSvcStateMaint() {
+  const machineSel = document.getElementById('machineSelectMaint');
+  const serviceTypeSel = document.getElementById('serviceTypeMaint');
+  const nextSvcSel = document.getElementById('nextSvcMonthsMaint');
+  const requiredStar = document.getElementById('nextSvcRequiredStar');
+  const emergencyHint = document.getElementById('emergencyNextSvcHint');
   const dateVal = document.getElementById('serviceDateMaint')?.value;
-  const months = parseInt(document.getElementById('nextSvcMonthsMaint')?.value || 4);
   const preview = document.getElementById('nextSvcPreviewMaint');
+
+  const isEmergency = (serviceTypeSel?.value || '').trim().toLowerCase() === 'emergency';
+
+  if (nextSvcSel) {
+    nextSvcSel.disabled = isEmergency;
+  }
+  if (requiredStar) {
+    requiredStar.style.display = isEmergency ? 'none' : '';
+  }
+  if (emergencyHint) {
+    emergencyHint.style.display = isEmergency ? 'block' : 'none';
+  }
+
   if (!preview) return;
+
+  if (isEmergency) {
+    const selectedOpt = machineSel?.selectedOptions?.[0];
+    const existingNextSvc = selectedOpt?.dataset?.nextService || '';
+    preview.textContent = existingNextSvc ? existingNextSvc + ' (Unchanged)' : 'Unchanged';
+    return;
+  }
+
+  const months = parseInt(nextSvcSel?.value || 4, 10);
   if (!dateVal) { preview.textContent = '—'; return; }
   const d = new Date(dateVal);
   d.setMonth(d.getMonth() + months);
   preview.textContent = d.toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' });
 }
-document.getElementById('serviceDateMaint')?.addEventListener('change', updateNextSvcPreviewMaint);
-document.getElementById('nextSvcMonthsMaint')?.addEventListener('change', updateNextSvcPreviewMaint);
-updateNextSvcPreviewMaint();
+document.getElementById('machineSelectMaint')?.addEventListener('change', updateNextSvcStateMaint);
+document.getElementById('serviceTypeMaint')?.addEventListener('change', updateNextSvcStateMaint);
+document.getElementById('serviceDateMaint')?.addEventListener('change', updateNextSvcStateMaint);
+document.getElementById('nextSvcMonthsMaint')?.addEventListener('change', updateNextSvcStateMaint);
+updateNextSvcStateMaint();
 </script>
 {% endblock %}
